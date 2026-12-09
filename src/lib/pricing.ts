@@ -308,3 +308,36 @@ export function getDisplayMinPriceLabel(rules: SafariPricingRules): string {
   if (rules.strategyType === "GROUP_TIERED") return `/ jeep (from ${rules.minGuests} pax)`;
   return "/ adult";
 }
+
+// ─── Entrance Ticket Tax Calculation ─────────────────────────────────────────
+
+export interface TicketTaxBreakdown {
+  ticketTotal: number;
+  ticketTax: number;
+  fixedServiceTax: number;
+  governmentTax: number;
+}
+
+/**
+ * Calculate entrance ticket subtotal and government/service taxes.
+ * Guests booking their own tickets (SELF_ARRANGED) incur no ticket or fixed service tax.
+ */
+export function calculateTicketTaxes(
+  entranceTicketType?: string | null,
+  entranceTicketPrice?: number | null,
+  entranceTicketCategory?: string | null
+): TicketTaxBreakdown {
+  const isCompanyProvided = entranceTicketType === "COMPANY_PROVIDED";
+  const ticketTotal = isCompanyProvided ? (entranceTicketPrice || 0) : 0;
+  const isLocalTicket = isCompanyProvided && entranceTicketCategory === "LOCAL";
+  const fixedServiceTax = isCompanyProvided && !isLocalTicket ? 10 : 0;
+  const ticketTax = ticketTotal * 0.18;
+  const governmentTax = ticketTax + fixedServiceTax;
+
+  return {
+    ticketTotal,
+    ticketTax,
+    fixedServiceTax,
+    governmentTax,
+  };
+}

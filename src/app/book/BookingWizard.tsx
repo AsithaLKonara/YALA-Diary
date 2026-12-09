@@ -7,7 +7,7 @@ import { useCurrency } from "@/context/CurrencyContext";
 import { RATES } from "@/lib/currency";
 import { useSession } from "next-auth/react";
 import { useSearchParams } from "next/navigation";
-import { calculateSafariPrice, getDisplayMinPrice, getDisplayMinPriceLabel, calculateServicePrice } from "@/lib/pricing";
+import { calculateSafariPrice, getDisplayMinPrice, getDisplayMinPriceLabel, calculateServicePrice, calculateTicketTaxes } from "@/lib/pricing";
 import type { SafariPricingRules, ServicePricingOptions } from "@/lib/pricing";
 import CustomDatePicker from "@/components/ui/CustomDatePicker";
 import PackageDetailsModal from "./PackageDetailsModal";
@@ -1118,10 +1118,11 @@ function Step5({ data, updateData, back, next }: any) {
   });
 
   const addonsTotal = addonBreakdowns.reduce((sum: number, b: any) => sum + (b.valid ? b.totalPrice : 0), 0);
-  const ticketTotal = data.entranceTicketType === "COMPANY_PROVIDED" ? (data.entranceTicketPrice || 0) : 0;
-  const isLocalTicket = data.entranceTicketType === "COMPANY_PROVIDED" && data.entranceTicketCategory === "LOCAL";
-  const fixedServiceTax = isLocalTicket ? 0 : 10;
-  const governmentTax = (ticketTotal * 0.18) + fixedServiceTax;
+  const { ticketTotal, ticketTax, fixedServiceTax, governmentTax } = calculateTicketTaxes(
+    data.entranceTicketType,
+    data.entranceTicketPrice,
+    data.entranceTicketCategory
+  );
   const total = (safariPriceInfo.valid ? safariPriceInfo.totalPrice : 0) + addonsTotal + ticketTotal + governmentTax;
 
   const handleSubmit = async () => {
@@ -1291,24 +1292,24 @@ function Step5({ data, updateData, back, next }: any) {
         ))}
 
         {/* Government Tax */}
-        <div style={{ marginBottom: 12 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.9rem', color: '#ddd', fontWeight: 500, marginBottom: 4 }}>
-            <span>Government Tax</span>
-            <span>{formatPrice(governmentTax)}</span>
-          </div>
-          <div style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.4)', padding: '1px 0 1px 12px', display: 'flex', flexDirection: 'column' }}>
-            {data.entranceTicketType === "COMPANY_PROVIDED" && (
+        {data.entranceTicketType === "COMPANY_PROVIDED" && (
+          <div style={{ marginBottom: 12 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.9rem', color: '#ddd', fontWeight: 500, marginBottom: 4 }}>
+              <span>Government Tax</span>
+              <span>{formatPrice(governmentTax)}</span>
+            </div>
+            <div style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.4)', padding: '1px 0 1px 12px', display: 'flex', flexDirection: 'column' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                 <span>Entrance Ticket Tax (18%)</span>
-                <span>{formatPrice(ticketTotal * 0.18)}</span>
+                <span>{formatPrice(ticketTax)}</span>
               </div>
-            )}
-            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <span>Fixed Service Tax</span>
-              <span>{formatPrice(fixedServiceTax)}</span>
+              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <span>Fixed Service Tax</span>
+                <span>{formatPrice(fixedServiceTax)}</span>
+              </div>
             </div>
           </div>
-        </div>
+        )}
 
         <div className="summary-total">
           <span>Total</span>

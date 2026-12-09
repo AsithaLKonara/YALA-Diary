@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getBaseUrl } from "@/lib/seo/config";
 import { prisma } from "@/lib/prisma";
 import { randomUUID } from "crypto";
-import { calculateSafariPrice, calculateServicePrice } from "@/lib/pricing";
+import { calculateSafariPrice, calculateServicePrice, calculateTicketTaxes } from "@/lib/pricing";
 import { stripe } from "@/lib/stripe";
 
 export async function POST(req: Request) {
@@ -93,26 +93,24 @@ export async function POST(req: Request) {
       } else {
         calculatedSafariPrice = pkg.pricingType === "PER_PERSON" ? pkg.basePrice * (adults + children) : pkg.basePrice;
       }
-      const ticketRevenue = (entranceTicketType === 'COMPANY_PROVIDED' && entranceTicketPrice) ? entranceTicketPrice : 0;
-      
-      let fixedServiceTax = 10;
-      if (entranceTicketType === 'COMPANY_PROVIDED') {
+      let resolvedCategory = entranceTicketCategory || data.entranceTicketCategory;
+      if (entranceTicketType === 'COMPANY_PROVIDED' && resolvedCategory !== 'LOCAL') {
         const tktId = entranceTicketId || data.entranceTicketId;
-        const cat = entranceTicketCategory || data.entranceTicketCategory;
-        if (cat === 'LOCAL') {
-          fixedServiceTax = 0;
-        } else if (tktId) {
+        if (tktId) {
           const tkt = await prisma.entranceTicket.findUnique({
             where: { id: tktId },
             select: { category: true }
           });
-          if (tkt?.category === 'LOCAL') {
-            fixedServiceTax = 0;
+          if (tkt?.category) {
+            resolvedCategory = tkt.category;
           }
         }
       }
 
-      const governmentTax = (ticketRevenue * 0.18) + fixedServiceTax;
+      const {
+        ticketTotal: ticketRevenue,
+        governmentTax,
+      } = calculateTicketTaxes(entranceTicketType, entranceTicketPrice, resolvedCategory);
       const totalRev = calculatedSafariPrice + addOnRevenue + ticketRevenue + governmentTax;
       const finalAddOnRevenue = addOnRevenue + ticketRevenue + governmentTax;
       productName = `Safari Package - ${pkg.name}`;
